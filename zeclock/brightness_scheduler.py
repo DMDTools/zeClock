@@ -315,12 +315,18 @@ class BrightnessScheduler:
         sunrise = self._sun_data.sunrise_hour * 60 + self._sun_data.sunrise_minute
         sunset = self._sun_data.sunset_hour * 60 + self._sun_data.sunset_minute
 
-        day_brightness = self._sunrise_brightness or 100
-        night_brightness = self._sunset_brightness or 30
+        # A phase without a configured value returns None (caller falls back)
+        day_brightness = self._sunrise_brightness
+        night_brightness = self._sunset_brightness
         half_transition = self._sun_transition_minutes / 2.0
 
-        # No transition configured — use instant switch (legacy behavior)
-        if self._sun_transition_minutes == 0:
+        # No transition configured, or only one side known — instant switch
+        # (legacy behavior; a ramp needs both ends)
+        if (
+            self._sun_transition_minutes == 0
+            or day_brightness is None
+            or night_brightness is None
+        ):
             if current < sunrise:
                 return night_brightness
             elif current < sunset:
