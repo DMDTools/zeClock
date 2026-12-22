@@ -531,6 +531,7 @@ async function loadConfig() {
         // ZeDMD
         if (cfg.zedmd) {
             document.getElementById('cfg-wifi-addr').value = cfg.zedmd.wifi_addr || '';
+            document.getElementById('cfg-restart-interval').value = cfg.zedmd.restart_interval_hours || '';
         }
         // Display
         if (cfg.display) {
@@ -660,10 +661,14 @@ async function saveConfig() {
     // ZeDMD section
     const wifiAddr = document.getElementById('cfg-wifi-addr').value.trim();
     const brightness = document.getElementById('cfg-max-brightness').value;
-    if (wifiAddr || brightness) {
+    const restartInterval = document.getElementById('cfg-restart-interval').value.trim();
+    if (wifiAddr || brightness || restartInterval) {
         config.zedmd = {};
         if (wifiAddr) config.zedmd.wifi_addr = wifiAddr;
         if (brightness) config.zedmd.brightness = brightness;
+        if (restartInterval && parseFloat(restartInterval) > 0) {
+            config.zedmd.restart_interval_hours = restartInterval;
+        }
     }
 
     // Display section
@@ -1926,6 +1931,16 @@ async function restartService() {
             }
         }
     }, 3000);
+}
+
+async function restartZeDMD() {
+    if (!confirm(t('settings.restart_zedmd_confirm'))) return;
+    const resp = await api('/api/zedmd/restart', 'POST');
+    if (resp && resp.success) {
+        showToast(t('settings.restart_zedmd_done'), 'success');
+    } else {
+        showToast((resp && resp.error) || t('settings.restart_zedmd_failed'), 'error');
+    }
 }
 
 init();

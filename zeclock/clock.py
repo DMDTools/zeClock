@@ -461,6 +461,9 @@ class ZeClock:
                     if not self._reconnect_logged:
                         logger.warning("ZeDMD disconnected -- waiting to reconnect...")
                         self._reconnect_logged = True
+                        self._discovery_state.update(
+                            "waiting", "ZeDMD disconnected, reconnecting..."
+                        )
                     await asyncio.sleep(self._reconnect_delay)
 
                     # Always re-resolve zedmd-wifi.local to get current IP
@@ -487,6 +490,7 @@ class ZeClock:
                     if self.dmd_client.connect():
                         logger.info("✅ ZeDMD reconnected -- resuming display")
                         self._reconnect_logged = False
+                        self._discovery_state.update("found", "ZeDMD reconnected")
                         self._reconnect_delay = 2.0  # Reset backoff
                     else:
                         # Increase backoff

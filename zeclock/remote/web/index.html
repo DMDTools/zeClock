@@ -253,6 +253,11 @@
                                     <label for="cfg-wifi-addr" data-i18n="settings.wifi_addr">ZeDMD WiFi Address</label>
                                     <input type="text" id="cfg-wifi-addr" placeholder="192.168.0.35">
                                 </div>
+                                <div class="form-group">
+                                    <label for="cfg-restart-interval" data-i18n="settings.restart_interval">Restart ZeDMD every (hours)</label>
+                                    <input type="number" id="cfg-restart-interval" min="0" step="1" placeholder="0">
+                                    <p class="field-description" data-i18n="settings.restart_interval_hint">0 = never. A ZeDMD can get slow after a long uptime.</p>
+                                </div>
                             </div>
                         </div>
                         <div class="settings-divider"></div>
@@ -373,6 +378,8 @@
                             <h3 data-i18n="settings.debug_service">Service</h3>
                             <button class="btn btn-warning btn-small" onclick="restartService()" data-i18n="settings.restart_service">🔄 Restart zeClock</button>
                             <p class="field-description" data-i18n="settings.restart_hint">Restarts the zeClock service. The page will reconnect automatically.</p>
+                            <button class="btn btn-warning btn-small" style="margin-top: 0.75rem;" onclick="restartZeDMD()" data-i18n="settings.restart_zedmd">🔄 Restart ZeDMD</button>
+                            <p class="field-description" data-i18n="settings.restart_zedmd_hint">Reboots the ZeDMD display (like its RST button). zeClock reconnects by itself.</p>
                         </div>
                     </div>
                 </div>

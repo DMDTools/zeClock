@@ -1297,6 +1297,18 @@ class RestRemote:
         # Hot-reload brightness scheduler from the new config
         self._reload_brightness_scheduler(body)
 
+        # Hot-apply the periodic ZeDMD restart interval
+        backend = self._handler._clock.dmd_client
+        if hasattr(backend, "set_restart_interval"):
+            zedmd = body.get("zedmd")
+            if not isinstance(zedmd, dict):
+                zedmd = {}
+            try:
+                hours = float(zedmd.get("restart_interval_hours", 0) or 0)
+            except (TypeError, ValueError):
+                hours = 0.0
+            backend.set_restart_interval(hours)
+
         return web.json_response(
             {
                 "success": True,
