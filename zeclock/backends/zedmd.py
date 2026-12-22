@@ -10,6 +10,7 @@ import ctypes
 import logging
 import platform
 import threading
+import time
 from pathlib import Path
 from typing import Optional, Tuple
 
@@ -111,6 +112,11 @@ class ZeDMDBackend(DMDBackend):
         self._last_health_check = _time.monotonic()
         self._health_check_interval = 10.0  # seconds between probes
 
+        # Periodic remote restart of the device (0 = disabled)
+        self._restart_interval_s = 0.0
+        self._last_restart = _time.monotonic()
+        self._reset_requested = False
+
         # Load library — raises ImportError if not found
         lib_path = _find_library()
         try:
@@ -119,8 +125,9 @@ class ZeDMDBackend(DMDBackend):
             raise ImportError(f"Failed to load libzedmd from {lib_path}: {e}") from e
         self._setup_ctypes()
 
-        # Keep a reference to the callback to prevent garbage collection
-        self._log_callback_ref: object = None
+        # One callback for the backend's whole life. libzedmd threads may
+        # still call it after ZeDMD_Close; freeing it there segfaults.
+        self._log_callback_ref = ZEDMD_LOG_CALLBACK(self._log_callback)
 
     def _setup_ctypes(self) -> None:
         """Declare ctypes function signatures for the libzedmd C API."""
@@ -177,6 +184,9 @@ class ZeDMDBackend(DMDBackend):
 
         lib.ZeDMD_ClearScreen.restype = None
         lib.ZeDMD_ClearScreen.argtypes = [ctypes.c_void_p]
+
+        lib.ZeDMD_Reset.restype = None
+        lib.ZeDMD_Reset.argtypes = [ctypes.c_void_p]
 
         lib.ZeDMD_SetLogCallback.restype = None
         lib.ZeDMD_SetLogCallback.argtypes = [
@@ -244,6 +254,44 @@ class ZeDMDBackend(DMDBackend):
             # Swallow all exceptions — this runs on a C thread and must not crash
             pass
 
+    def set_restart_interval(self, hours: float) -> None:
+        """Enable a periodic remote restart of the ZeDMD.
+
+        Args:
+            hours: Hours between restarts. 0 (or negative) disables it.
+        """
+        self._restart_interval_s = max(0.0, hours) * 3600.0
+        self._last_restart = time.monotonic()
+
+    def request_reset(self) -> None:
+        """Ask for a ZeDMD reboot on the next frame (thread-safe, non-blocking)."""
+        self._reset_requested = True
+
+    def reset_device(self) -> bool:
+        """Ask the ZeDMD firmware to reboot, then drop the connection.
+
+        Sends the libzedmd reset command (works over USB and WiFi). The
+        backend is marked disconnected so the main loop reconnects once
+        the device has booted again.
+
+        Returns:
+            True if the reset command was sent.
+        """
+        if not self._instance:
+            return False
+        try:
+            self._lib.ZeDMD_Reset(self._instance)
+            time.sleep(0.5)  # let the command leave the send queue
+        except (OSError, ctypes.ArgumentError) as e:
+            logger.warning("ZeDMD reset failed: %s", e)
+            return False
+        finally:
+            self._last_restart = time.monotonic()
+            self._connected = False
+            self._close_instance()
+        logger.info("ZeDMD reset command sent -- device is rebooting")
+        return True
+
     @property
     def connected(self) -> bool:
         """Whether the backend is currently connected to a display."""
@@ -284,7 +332,6 @@ class ZeDMDBackend(DMDBackend):
             return False
 
         # Register log callback for error detection
-        self._log_callback_ref = ZEDMD_LOG_CALLBACK(self._log_callback)
         self._lib.ZeDMD_SetLogCallback(self._instance, self._log_callback_ref, None)
 
         # Connect via WiFi or USB
@@ -305,7 +352,6 @@ class ZeDMDBackend(DMDBackend):
             else:
                 logger.warning("Failed to connect to ZeDMD via USB")
             self._instance = None
-            self._log_callback_ref = None
             return False
 
         # Auto-detect display resolution from hardware panel dimensions
@@ -372,10 +418,25 @@ class ZeDMDBackend(DMDBackend):
             self._close_instance()
             return False
 
+        # Remote-requested or periodic preventive restart
+        # (the device gets slow after a long uptime)
+        if self._reset_requested:
+            self._reset_requested = False
+            logger.info("ZeDMD restart requested remotely")
+            self.reset_device()
+            return False
+        if (
+            self._restart_interval_s > 0
+            and time.monotonic() - self._last_restart >= self._restart_interval_s
+        ):
+            logger.info(
+                "Periodic ZeDMD restart (every %.1fh)", self._restart_interval_s / 3600
+            )
+            self.reset_device()
+            return False
+
         # WiFi health check: probe device every ~10s to detect silent loss
         if self._wifi_addr:
-            import time
-
             now = time.monotonic()
             if now - self._last_health_check >= self._health_check_interval:
                 self._last_health_check = now
@@ -441,7 +502,6 @@ class ZeDMDBackend(DMDBackend):
             except (OSError, ctypes.ArgumentError):
                 pass
         self._instance = None
-        self._log_callback_ref = None
 
     def disconnect(self) -> None:
         """Close the connection to the ZeDMD display.
