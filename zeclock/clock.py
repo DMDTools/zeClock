@@ -187,12 +187,16 @@ class ZeClock:
                 self._discovery_state.update("waiting", "Waiting for ZeDMD...")
                 delay = 3.0
                 attempt = 0
+                known_wifi = getattr(self.dmd_client, "_wifi_addr", None)
                 while self.running:
                     await asyncio.sleep(delay)
                     attempt += 1
 
-                    # Alternate: odd attempts try USB, even attempts try WiFi/mDNS
-                    if attempt % 2 == 1:
+                    # Alternate: odd attempts try USB, even attempts try WiFi/mDNS.
+                    # When a WiFi address is known (configured or discovered),
+                    # never fall back to USB: there is no USB device to find.
+                    use_usb = attempt % 2 == 1 and not known_wifi
+                    if use_usb:
                         # Try USB (auto-detect)
                         logger.debug("Retry #%d: trying USB...", attempt)
                         saved_wifi = self.dmd_client._wifi_addr  # type: ignore[attr-defined]
@@ -215,17 +219,17 @@ class ZeClock:
                         new_ip = await asyncio.get_event_loop().run_in_executor(
                             None, resolve_mdns, ZEDMD_MDNS_HOSTNAME
                         )
-                        if new_ip:
-                            if (
-                                new_ip
-                                != self.dmd_client._wifi_addr  # type: ignore[attr-defined]
-                            ):
-                                logger.info(
-                                    "ZeDMD IP changed: %s -> %s (via mDNS)",
-                                    self.dmd_client._wifi_addr,  # type: ignore[attr-defined]
-                                    new_ip,
-                                )
-                                _persist_wifi_addr(new_ip)
+                        if new_ip and new_ip != known_wifi:
+                            logger.info(
+                                "ZeDMD IP changed: %s -> %s (via mDNS)",
+                                known_wifi,
+                                new_ip,
+                            )
+                            _persist_wifi_addr(new_ip)
+                            known_wifi = new_ip
+                        # mDNS often fails (Docker, NAS): fall back to the known IP
+                        if known_wifi:
+                            new_ip = known_wifi
                             self.dmd_client._wifi_addr = new_ip  # type: ignore[attr-defined]
                             logger.debug(
                                 "Retry #%d: trying WiFi via zedmd-wifi.local"
@@ -1221,6 +1225,14 @@ def main() -> None:
 
     # After backend creation, check if the backend detected a different resolution
     # (ZeDMDBackend auto-detects hardware resolution on connect)
+    if backend_config.restart_interval_hours > 0 and hasattr(
+        backend, "set_restart_interval"
+    ):
+        backend.set_restart_interval(backend_config.restart_interval_hours)
+        logger.info(
+            "ZeDMD periodic restart every %.1fh", backend_config.restart_interval_hours
+        )
+
     display_width = backend_config.width
     display_height = backend_config.height
     if hasattr(backend, "width") and hasattr(backend, "height"):

@@ -73,7 +73,12 @@ In `~/.zeclock/config/zeclock.ini`:
 wifi_addr = 192.168.0.35    # WiFi IP (optional)
 device = /dev/ttyUSB0        # USB serial path (optional)
 brightness = 10              # Hardware brightness 0-15 (default: 10)
+restart_interval_hours = 24  # Reboot the ZeDMD periodically (default: 0 = off)
 ```
+
+A ZeDMD can get slow after a long uptime. `restart_interval_hours` sends the
+firmware reset command on a schedule, then zeClock reconnects. You can also
+reboot it on demand: `curl -X POST http://<zeclock-host>:<port>/api/zedmd/restart`.
 
 ---
 

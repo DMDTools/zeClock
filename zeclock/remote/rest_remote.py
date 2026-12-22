@@ -159,6 +159,7 @@ class RestRemote:
 
         # System management routes
         self._app.router.add_post("/api/restart", self._handle_restart)
+        self._app.router.add_post("/api/zedmd/restart", self._handle_zedmd_restart)
 
         # Static files for web UI (must be last to avoid catching API routes)
         if WEB_UI_DIR.exists():
@@ -583,6 +584,22 @@ class RestRemote:
 
         asyncio.ensure_future(_do_restart())
         return resp
+
+    async def _handle_zedmd_restart(self, request: web.Request) -> web.Response:
+        """POST /api/zedmd/restart — Reboot the ZeDMD device itself."""
+        backend = self._handler._clock.dmd_client
+        if not hasattr(backend, "request_reset"):
+            return web.json_response(
+                {"success": False, "error": "Backend cannot restart the device"},
+                status=400,
+            )
+        if not backend.connected:
+            return web.json_response(
+                {"success": False, "error": "ZeDMD is not connected"}, status=409
+            )
+        backend.request_reset()
+        logger.info("ZeDMD restart requested via REST API")
+        return web.json_response({"success": True, "message": "Restarting ZeDMD..."})
 
     # --- Web UI handlers ---
 
