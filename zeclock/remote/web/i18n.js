@@ -163,6 +163,11 @@ const translations = {
         "settings.debug_service": "Service",
         "settings.restart_service": "🔄 Restart zeClock",
         "settings.restart_hint": "Restarts the zeClock service. The page will reconnect automatically.",
+        "settings.restart_zedmd": "🔄 Restart ZeDMD",
+        "settings.restart_zedmd_hint": "Reboots the ZeDMD display (like its RST button). zeClock reconnects by itself.",
+        "settings.restart_zedmd_confirm": "Restart the ZeDMD display?",
+        "settings.restart_zedmd_done": "ZeDMD is restarting...",
+        "settings.restart_zedmd_failed": "Could not restart ZeDMD",
     },
 
     fr: {
@@ -326,6 +331,11 @@ const translations = {
         "settings.debug_service": "Service",
         "settings.restart_service": "🔄 Redémarrer zeClock",
         "settings.restart_hint": "Redémarre le service zeClock. La page se reconnectera automatiquement.",
+        "settings.restart_zedmd": "🔄 Redémarrer ZeDMD",
+        "settings.restart_zedmd_hint": "Redémarre l'écran ZeDMD (comme son bouton RST). zeClock se reconnecte tout seul.",
+        "settings.restart_zedmd_confirm": "Redémarrer l'écran ZeDMD ?",
+        "settings.restart_zedmd_done": "ZeDMD redémarre...",
+        "settings.restart_zedmd_failed": "Impossible de redémarrer ZeDMD",
     },
 
     de: {
@@ -489,6 +499,11 @@ const translations = {
         "settings.debug_service": "Service",
         "settings.restart_service": "🔄 zeClock neustarten",
         "settings.restart_hint": "Startet den zeClock-Dienst neu. Die Seite verbindet sich automatisch wieder.",
+        "settings.restart_zedmd": "🔄 ZeDMD neustarten",
+        "settings.restart_zedmd_hint": "Startet das ZeDMD-Display neu (wie die RST-Taste). zeClock verbindet sich selbst wieder.",
+        "settings.restart_zedmd_confirm": "ZeDMD-Display neu starten?",
+        "settings.restart_zedmd_done": "ZeDMD startet neu...",
+        "settings.restart_zedmd_failed": "ZeDMD konnte nicht neu gestartet werden",
     },
 
     es: {
@@ -652,6 +667,11 @@ const translations = {
         "settings.debug_service": "Servicio",
         "settings.restart_service": "🔄 Reiniciar zeClock",
         "settings.restart_hint": "Reinicia el servicio zeClock. La página se reconectará automáticamente.",
+        "settings.restart_zedmd": "🔄 Reiniciar ZeDMD",
+        "settings.restart_zedmd_hint": "Reinicia la pantalla ZeDMD (como su botón RST). zeClock se reconecta solo.",
+        "settings.restart_zedmd_confirm": "¿Reiniciar la pantalla ZeDMD?",
+        "settings.restart_zedmd_done": "ZeDMD se está reiniciando...",
+        "settings.restart_zedmd_failed": "No se pudo reiniciar ZeDMD",
     },
 };
 

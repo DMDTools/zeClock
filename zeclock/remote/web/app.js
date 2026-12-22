@@ -1928,4 +1928,14 @@ async function restartService() {
     }, 3000);
 }
 
+async function restartZeDMD() {
+    if (!confirm(t('settings.restart_zedmd_confirm'))) return;
+    const resp = await api('/api/zedmd/restart', 'POST');
+    if (resp && resp.success) {
+        showToast(t('settings.restart_zedmd_done'), 'success');
+    } else {
+        showToast((resp && resp.error) || t('settings.restart_zedmd_failed'), 'error');
+    }
+}
+
 init();
