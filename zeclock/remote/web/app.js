@@ -549,6 +549,7 @@ async function loadConfig() {
             document.getElementById('cfg-schedule-default').value = cfg.brightness_schedule.default || '';
             document.getElementById('cfg-sunrise-brightness').value = cfg.brightness_schedule.sunrise_brightness || '';
             document.getElementById('cfg-sunset-brightness').value = cfg.brightness_schedule.sunset_brightness || '';
+            document.getElementById('cfg-sun-transition').value = cfg.brightness_schedule.sun_transition_minutes ?? '';
 
             // Set night mode radio based on what's configured
             const hasSchedule = !!(cfg.brightness_schedule.default);
@@ -691,12 +692,14 @@ async function saveConfig() {
     const schedDefault = document.getElementById('cfg-schedule-default').value.trim();
     const sunriseBr = document.getElementById('cfg-sunrise-brightness').value.trim();
     const sunsetBr = document.getElementById('cfg-sunset-brightness').value.trim();
-    if (maxBr || schedDefault || sunriseBr || sunsetBr) {
+    const sunTransition = document.getElementById('cfg-sun-transition').value.trim();
+    if (maxBr || schedDefault || sunriseBr || sunsetBr || sunTransition) {
         config.brightness_schedule = {};
         if (maxBr) config.brightness_schedule.max_brightness = maxBr;
         if (schedDefault) config.brightness_schedule.default = schedDefault;
         if (sunriseBr) config.brightness_schedule.sunrise_brightness = sunriseBr;
         if (sunsetBr) config.brightness_schedule.sunset_brightness = sunsetBr;
+        if (sunTransition) config.brightness_schedule.sun_transition_minutes = sunTransition;
     }
 
     // REST API
