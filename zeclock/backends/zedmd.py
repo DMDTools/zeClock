@@ -117,6 +117,15 @@ class ZeDMDBackend(DMDBackend):
         self._last_restart = _time.monotonic()
         self._reset_requested = False
 
+        # Periodic full-frame refresh (0 = disabled). Over UDP, libzedmd only
+        # sends the zones that changed, and a lost packet is never resent:
+        # the panel keeps stale pixels (ghost trails). Any command makes
+        # libzedmd send the next frame in full, so we re-send the current
+        # brightness on a timer.
+        self._full_refresh_interval_s = 2.0
+        self._last_full_refresh = _time.monotonic()
+        self._force_refresh = False
+
         # Load library — raises ImportError if not found
         lib_path = _find_library()
         try:
@@ -262,6 +271,30 @@ class ZeDMDBackend(DMDBackend):
         """
         self._restart_interval_s = max(0.0, hours) * 3600.0
         self._last_restart = time.monotonic()
+
+    def set_brightness(self, level: int) -> None:
+        """Set the hardware brightness and remember it.
+
+        The value is reused on reconnect and by the periodic full refresh.
+
+        Args:
+            level: Brightness 0-15.
+        """
+        self._brightness = max(0, min(15, int(level)))
+        if self._instance:
+            self._lib.ZeDMD_SetBrightness(self._instance, self._brightness)
+
+    def set_full_refresh_interval(self, seconds: float) -> None:
+        """Set how often the whole frame is re-sent (0 disables it).
+
+        Args:
+            seconds: Seconds between full-frame refreshes.
+        """
+        self._full_refresh_interval_s = max(0.0, seconds)
+
+    def force_full_refresh(self) -> None:
+        """Re-send the whole next frame (e.g. when the displayed plugin changes)."""
+        self._force_refresh = True
 
     def request_reset(self) -> None:
         """Ask for a ZeDMD reboot on the next frame (thread-safe, non-blocking)."""
@@ -448,6 +481,20 @@ class ZeDMDBackend(DMDBackend):
                     self._connected = False
                     self._close_instance()
                     return False
+
+        # Periodic full-frame refresh to wipe stale zones (ghost pixels)
+        now = time.monotonic()
+        timer_due = (
+            self._full_refresh_interval_s > 0
+            and now - self._last_full_refresh >= self._full_refresh_interval_s
+        )
+        if self._force_refresh or timer_due:
+            self._force_refresh = False
+            self._last_full_refresh = now
+            try:
+                self._lib.ZeDMD_SetBrightness(self._instance, self._brightness)
+            except (OSError, ctypes.ArgumentError):
+                pass
 
         # Colorize grayscale if needed
         if image.mode != "RGB":

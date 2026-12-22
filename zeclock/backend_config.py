@@ -86,6 +86,7 @@ class BackendConfig:
     device: Optional[str] = None
     brightness: int = 10
     restart_interval_hours: float = 0.0  # periodic ZeDMD reboot, 0 = off
+    full_refresh_seconds: float = 2.0  # re-send whole frame (UDP ghosts), 0 = off
     dmdserver_host: str = "localhost"
     dmdserver_port: int = 6789
     width: int = 128
@@ -155,6 +156,14 @@ def _parse_config_file(config_path: Path) -> dict:
             val = parser.get("zedmd", "device").strip()
             if val:
                 result["device"] = val
+
+        if parser.has_option("zedmd", "full_refresh_seconds"):
+            val = parser.get("zedmd", "full_refresh_seconds").strip()
+            if val:
+                try:
+                    result["full_refresh_seconds"] = max(0.0, float(val))
+                except ValueError:
+                    logger.warning("Invalid full_refresh_seconds: %r", val)
 
         if parser.has_option("zedmd", "restart_interval_hours"):
             val = parser.get("zedmd", "restart_interval_hours").strip()
@@ -409,6 +418,8 @@ def load_config(
         config.wifi_addr = file_values["wifi_addr"]
     if "device" in file_values:
         config.device = file_values["device"]
+    if "full_refresh_seconds" in file_values:
+        config.full_refresh_seconds = file_values["full_refresh_seconds"]
     if "restart_interval_hours" in file_values:
         config.restart_interval_hours = file_values["restart_interval_hours"]
     if "brightness" in file_values:

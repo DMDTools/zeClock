@@ -29,6 +29,10 @@ def _make_backend() -> ZeDMDBackend:
     backend._restart_interval_s = 0.0
     backend._last_restart = time.monotonic()
     backend._reset_requested = False
+    backend._brightness = 10
+    backend._full_refresh_interval_s = 0.0
+    backend._last_full_refresh = time.monotonic()
+    backend._force_refresh = False
     backend._lib = MagicMock()
     backend._log_callback_ref = object()
     return backend
@@ -91,3 +95,51 @@ def test_config_restart_interval_invalid(tmp_path: Path):
     ini = tmp_path / "zeclock.ini"
     ini.write_text("[zedmd]\nrestart_interval_hours = abc\n")
     assert load_config(config_path=ini).restart_interval_hours == 0.0
+
+
+def test_full_refresh_resends_brightness_after_interval():
+    backend = _make_backend()
+    backend._brightness = 7
+    backend._full_refresh_interval_s = 2.0
+    backend._last_full_refresh = time.monotonic()
+
+    assert backend.send_frame(_frame()) is True
+    backend._lib.ZeDMD_SetBrightness.assert_not_called()
+
+    backend._last_full_refresh -= 3
+    assert backend.send_frame(_frame()) is True
+    backend._lib.ZeDMD_SetBrightness.assert_called_once_with(1234, 7)
+
+
+def test_full_refresh_disabled():
+    backend = _make_backend()
+    backend._brightness = 7
+    backend._full_refresh_interval_s = 0.0
+    backend._last_full_refresh = 0.0
+    assert backend.send_frame(_frame()) is True
+    backend._lib.ZeDMD_SetBrightness.assert_not_called()
+
+
+def test_set_brightness_is_remembered():
+    backend = _make_backend()
+    backend.set_brightness(20)
+    assert backend._brightness == 15
+    backend._lib.ZeDMD_SetBrightness.assert_called_once_with(1234, 15)
+
+
+def test_config_full_refresh_seconds(tmp_path: Path):
+    ini = tmp_path / "zeclock.ini"
+    ini.write_text("[zedmd]\nfull_refresh_seconds = 5\n")
+    assert load_config(config_path=ini).full_refresh_seconds == 5.0
+    assert load_config(config_path=tmp_path / "none.ini").full_refresh_seconds == 2.0
+
+
+def test_force_full_refresh_on_next_frame_even_when_timer_off():
+    backend = _make_backend()
+    backend._brightness = 7
+    backend._full_refresh_interval_s = 0.0
+    backend.force_full_refresh()
+    assert backend.send_frame(_frame()) is True
+    backend._lib.ZeDMD_SetBrightness.assert_called_once_with(1234, 7)
+    assert backend.send_frame(_frame()) is True
+    assert backend._lib.ZeDMD_SetBrightness.call_count == 1

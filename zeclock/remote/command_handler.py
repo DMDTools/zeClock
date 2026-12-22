@@ -287,11 +287,8 @@ class CommandHandler:
 
         # Apply HW brightness immediately if backend supports it
         clock = self._clock
-        if hasattr(clock.dmd_client, "_lib") and hasattr(clock.dmd_client, "_instance"):
-            if clock.dmd_client._instance:
-                clock.dmd_client._lib.ZeDMD_SetBrightness(
-                    clock.dmd_client._instance, self._brightness_override
-                )
+        if hasattr(clock.dmd_client, "set_brightness"):
+            clock.dmd_client.set_brightness(self._brightness_override)
 
         # Clear SW dimming — manual brightness means full display
         clock._current_sw_dimming = 0

@@ -7,7 +7,7 @@ import enum
 import logging
 import time
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Optional, Tuple
 
 from PIL import Image
 
@@ -104,6 +104,7 @@ class ZeClock:
 
         # Plugin system state
         self._state = ClockState.DEFAULT_PLUGIN
+        self._last_scene_key: Optional[Tuple[bool, int]] = None
         self._default_plugin_start = time.time()
         self._plugin_config_path = plugin_config_path
         self._plugins_override = plugins_override
@@ -452,6 +453,19 @@ class ZeClock:
                 # Apply software dimming if active
                 if self._current_sw_dimming > 0:
                     frame = apply_sw_dimming(frame, self._current_sw_dimming)
+
+                # A new plugin on screen: re-send the whole frame so no
+                # stale pixels from the previous one survive (UDP zone deltas)
+                active_now = (
+                    self._plugin_manager.active_plugin
+                    if self._plugin_manager and self._state == ClockState.PLUGIN_ACTIVE
+                    else None
+                )
+                scene_key = (self._state == ClockState.PLUGIN_ACTIVE, id(active_now))
+                if scene_key != self._last_scene_key:
+                    self._last_scene_key = scene_key
+                    if hasattr(self.dmd_client, "force_full_refresh"):
+                        self.dmd_client.force_full_refresh()
 
                 # Send to DMD
                 success = self.dmd_client.send_frame(frame)
@@ -994,11 +1008,8 @@ class ZeClock:
         self._last_brightness_result = result
 
         # Apply hardware brightness if backend supports it
-        if hasattr(self.dmd_client, "_lib") and hasattr(self.dmd_client, "_instance"):
-            if self.dmd_client._instance:
-                self.dmd_client._lib.ZeDMD_SetBrightness(
-                    self.dmd_client._instance, result.hw_brightness
-                )
+        if hasattr(self.dmd_client, "set_brightness"):
+            self.dmd_client.set_brightness(result.hw_brightness)
 
         # Store SW dimming for frame processing
         self._current_sw_dimming = result.sw_dimming_percent
@@ -1229,6 +1240,9 @@ def main() -> None:
 
     # After backend creation, check if the backend detected a different resolution
     # (ZeDMDBackend auto-detects hardware resolution on connect)
+    if hasattr(backend, "set_full_refresh_interval"):
+        backend.set_full_refresh_interval(backend_config.full_refresh_seconds)
+
     if backend_config.restart_interval_hours > 0 and hasattr(
         backend, "set_restart_interval"
     ):
